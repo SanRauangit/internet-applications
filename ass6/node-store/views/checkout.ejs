@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Checkout</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    .flash { padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 4px; }
+    .flash.success { background: #e6f4ea; color: #137333; }
+    .flash.error { background: #fce8e6; color: #c5221f; }
+    .flash.info { background: #e8f0fe; color: #1967d2; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+    th, td { border-bottom: 1px solid #ddd; padding: 0.75rem; text-align: left; }
+    .actions { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+    button, a.btn { padding: 0.5rem 1rem; text-decoration: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Shopping Cart &amp; Checkout</h1>
+
+  <% if (flash) { %>
+    <div class="flash <%= flash.type %>"><%= flash.text %></div>
+  <% } %>
+
+  <% if (cartItems.length === 0) { %>
+    <p>Your shopping cart is empty.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Price</th>
+          <th>Remove</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% cartItems.forEach(item => { %>
+          <tr>
+            <td><%= item.name %></td>
+            <td>$<%= Number(item.price).toFixed(2) %></td>
+            <td>
+              <form action="/cart/remove" method="POST" style="display:inline;">
+                <input type="hidden" name="productId" value="<%= item.id %>" />
+                <button type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+
+    <p><strong>Total: $<%= total %></strong></p>
+  <% } %>
+
+  <div class="actions">
+    <a class="btn" href="/">Back to main page</a>
+
+    <% if (cartItems.length > 0) { %>
+      <form action="/checkout/finalize" method="POST" style="display:inline;">
+        <button type="submit">Finalize purchase</button>
+      </form>
+
+      <form action="/cart/cancel" method="POST" style="display:inline;">
+        <button type="submit">Cancel purchase</button>
+      </form>
+    <% } %>
+  </div>
+</body>
+</html>

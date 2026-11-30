@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Online Store</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .flash { padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 4px; }
+    .flash.success { background: #e6f4ea; color: #137333; }
+    .flash.error { background: #fce8e6; color: #c5221f; }
+    .flash.info { background: #e8f0fe; color: #1967d2; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #ddd; padding: 0.75rem; text-align: left; }
+    button, a.btn { padding: 0.45rem 0.85rem; text-decoration: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>Online Store</h1>
+    <a class="btn" href="/checkout">Checkout (<%= cartCount %>)</a>
+  </div>
+
+  <% if (flash) { %>
+    <div class="flash <%= flash.type %>"><%= flash.text %></div>
+  <% } %>
+
+  <% if (products.length === 0) { %>
+    <p>No products available right now.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Price</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% products.forEach(product => { %>
+          <tr>
+            <td><%= product.name %></td>
+            <td>$<%= Number(product.price).toFixed(2) %></td>
+            <td>
+              <form action="/cart/add" method="POST" style="display:inline;">
+                <input type="hidden" name="productId" value="<%= product.id %>" />
+                <button type="submit">Add to cart</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</body>
+</html>
