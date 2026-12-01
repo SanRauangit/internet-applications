@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Shopping cart</title>
+</head>
+<body>
+  <h1>Shopping cart</h1>
+
+  <% if (message) { %>
+    <p><strong><%= message %></strong></p>
+  <% } %>
+
+  <% if (products.length === 0) { %>
+    <p>Your cart is empty.</p>
+  <% } else { %>
+    <ul>
+      <% products.forEach(product => { %>
+        <li>
+          <%= product.name %>
+          <form action="/cart/remove/<%= product.id %>" method="post" style="display: inline">
+            <button type="submit">Remove</button>
+          </form>
+        </li>
+      <% }) %>
+    </ul>
+
+    <form action="/checkout/finalize" method="post" style="display: inline">
+      <button type="submit">Finalize purchase</button>
+    </form>
+    <form action="/checkout/cancel" method="post" style="display: inline">
+      <button type="submit">Cancel purchase</button>
+    </form>
+  <% } %>
+
+  <p><a href="/">Back to the main page</a></p>
+</body>
+</html>
