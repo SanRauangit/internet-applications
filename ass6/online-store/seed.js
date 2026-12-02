@@ -1,4 +1,5 @@
-const db = require('./db');
+const mysql = require('mysql2/promise');
+const { settings } = require('./db');
 
 const names = [
   'Mechanical keyboard',
@@ -11,9 +12,28 @@ const names = [
   'Desk lamp'
 ];
 
-db.exec('DELETE FROM products');
+async function seed() {
+  const connection = await mysql.createConnection(settings);
 
-const insert = db.prepare('INSERT INTO products (name) VALUES (?)');
-names.forEach(name => insert.run(name));
+  await connection.query('CREATE DATABASE IF NOT EXISTS store');
+  await connection.query('USE store');
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(100) NOT NULL
+    )
+  `);
+  await connection.query('TRUNCATE TABLE products');
 
-console.log(`Inserted ${names.length} products.`);
+  for (const name of names) {
+    await connection.execute('INSERT INTO products (name) VALUES (?)', [name]);
+  }
+
+  await connection.end();
+  console.log(`Inserted ${names.length} products.`);
+}
+
+seed().catch(error => {
+  console.error('Seeding failed:', error.message);
+  process.exit(1);
+});

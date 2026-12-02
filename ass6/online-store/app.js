@@ -1,6 +1,6 @@
 const express = require('express');
 const session = require('express-session');
-const db = require('./db');
+const { pool } = require('./db');
 
 const app = express();
 
@@ -28,50 +28,76 @@ function takeMessage(req) {
   return text;
 }
 
-function findProduct(id) {
+async function findProduct(id) {
   if (!Number.isInteger(id)) {
     return undefined;
   }
-  return db.prepare('SELECT id, name FROM products WHERE id = ?').get(id);
+  const [rows] = await pool.execute('SELECT id, name FROM products WHERE id = ?', [id]);
+  return rows[0];
 }
 
-function getCartProducts(req) {
+async function getCartProducts(req) {
   const ids = req.session.cart;
   if (ids.length === 0) {
     return [];
   }
 
   const marks = ids.map(() => '?').join(',');
-  const products = db
-    .prepare(`SELECT id, name FROM products WHERE id IN (${marks})`)
-    .all(...ids);
+  const [products] = await pool.execute(
+    `SELECT id, name FROM products WHERE id IN (${marks})`,
+    ids
+  );
 
   req.session.cart = products.map(product => product.id);
   return products;
 }
 
-const finalizePurchase = db.transaction(ids => {
-  const marks = ids.map(() => '?').join(',');
+async function finalizePurchase(ids) {
+  const sortedIds = [...ids].sort((a, b) => a - b);
+  const marks = sortedIds.map(() => '?').join(',');
+  const connection = await pool.getConnection();
 
-  const available = db
-    .prepare(`SELECT id FROM products WHERE id IN (${marks})`)
-    .all(...ids);
-  if (available.length < ids.length) {
-    return false; 
+  try {
+    await connection.beginTransaction();
+
+    const [rows] = await connection.execute(
+      `SELECT id FROM products WHERE id IN (${marks}) FOR UPDATE`,
+      sortedIds
+    );
+
+    if (rows.length < sortedIds.length) {
+      await connection.rollback();
+      return false;
+    }
+
+    const [result] = await connection.execute(
+      `DELETE FROM products WHERE id IN (${marks})`,
+      sortedIds
+    );
+
+    if (result.affectedRows < sortedIds.length) {
+      await connection.rollback();
+      return false;
+    }
+
+    await connection.commit();
+    return true;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
   }
+}
 
-  db.prepare(`DELETE FROM products WHERE id IN (${marks})`).run(...ids);
-  return true;
-});
-
-app.get('/', (req, res) => {
-  const products = db.prepare('SELECT id, name FROM products ORDER BY name').all();
+app.get('/', async (req, res) => {
+  const [products] = await pool.execute('SELECT id, name FROM products ORDER BY name');
   res.render('index', { products, message: takeMessage(req) });
 });
 
-app.post('/cart/add/:id', (req, res) => {
+app.post('/cart/add/:id', async (req, res) => {
   const id = Number(req.params.id);
-  const product = findProduct(id);
+  const product = await findProduct(id);
 
   if (!product) {
     setMessage(req, 'This product is not available.');
@@ -84,8 +110,8 @@ app.post('/cart/add/:id', (req, res) => {
   res.redirect('/');
 });
 
-app.get('/checkout', (req, res) => {
-  const products = getCartProducts(req);
+app.get('/checkout', async (req, res) => {
+  const products = await getCartProducts(req);
   res.render('checkout', { products, message: takeMessage(req) });
 });
 
@@ -101,7 +127,7 @@ app.post('/checkout/cancel', (req, res) => {
   res.redirect('/');
 });
 
-app.post('/checkout/finalize', (req, res) => {
+app.post('/checkout/finalize', async (req, res) => {
   const ids = req.session.cart;
 
   if (ids.length === 0) {
@@ -109,13 +135,13 @@ app.post('/checkout/finalize', (req, res) => {
     return res.redirect('/checkout');
   }
 
-  if (finalizePurchase.immediate(ids)) {
+  if (await finalizePurchase(ids)) {
     req.session.cart = [];
     setMessage(req, 'Thank you! Your purchase was completed.');
     return res.redirect('/');
   }
 
-  getCartProducts(req);
+  await getCartProducts(req);
   setMessage(req, 'The purchase failed: some products were bought by another customer and were removed from your cart.');
   res.redirect('/checkout');
 });

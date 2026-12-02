@@ -1,12 +1,16 @@
-const Database = require('better-sqlite3');
+const mysql = require('mysql2/promise');
 
-const db = new Database('store.db');
+const settings = {
+  host: 'localhost',
+  user: 'root',
+  password: process.env.DB_PASSWORD || ''
+};
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS products (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL
-  )
-`);
+const pool = mysql.createPool({
+  ...settings,
+  database: 'store',
+  waitForConnections: true,
+  connectionLimit: 10
+});
 
-module.exports = db;
+module.exports = { pool, settings };
